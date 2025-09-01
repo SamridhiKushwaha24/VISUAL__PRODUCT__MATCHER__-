@@ -10,6 +10,9 @@ import urllib.request
 import tempfile
 
 
+st.set_page_config(page_title="Visual Product Matcher", layout="wide")
+
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PRODUCT_FOLDER = os.path.join(BASE_DIR, "sample_dataset", "images")
 METADATA_FILE = os.path.join(BASE_DIR, "sample_dataset", "metadata.csv")
@@ -37,7 +40,6 @@ def get_embedding(img_path):
         st.error(f"Error processing image {img_path}: {e}")
         return None
 
-
 @st.cache_resource
 def load_embeddings():
     product_embeddings = []
@@ -57,13 +59,12 @@ def load_embeddings():
                     "subcategory": row.get("subCategory", "Unknown"),
                     "color": row.get("baseColour", "Unknown"),
                 })
-
     return np.array(product_embeddings), product_images
+
 
 product_embeddings, product_images = load_embeddings()
 
 
-st.set_page_config(page_title="Visual Product Matcher", layout="wide")
 st.title("👗 Visual Product Matcher")
 
 upload_option = st.radio("Choose upload method:", ["Upload File", "Enter Image URL"])
@@ -77,6 +78,7 @@ if upload_option == "Upload File":
         with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
             img.save(tmp.name)
             uploaded_path = tmp.name
+
 elif upload_option == "Enter Image URL":
     url = st.text_input("Paste Image URL")
     if url:
@@ -84,7 +86,7 @@ elif upload_option == "Enter Image URL":
             with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
                 urllib.request.urlretrieve(url, tmp.name)
                 uploaded_path = tmp.name
-                st.image(uploaded_path, caption="Uploaded Image", use_column_width=True)
+                st.image(Image.open(uploaded_path), caption="Uploaded Image", use_column_width=True)
         except Exception as e:
             st.error(f"Could not load image from URL: {e}")
 
@@ -97,14 +99,11 @@ top_n = st.sidebar.slider("Number of Results", 1, 10, 5)
 
 if uploaded_path:
     st.info("Finding similar products...")
-
     upload_emb = get_embedding(uploaded_path).reshape(1, -1)
     similarities = cosine_similarity(upload_emb, product_embeddings)[0]
 
-  
     ranked_idx = np.argsort(similarities)[::-1]
 
-  
     results = []
     for idx in ranked_idx:
         item = product_images[idx]
@@ -114,7 +113,6 @@ if uploaded_path:
         if len(results) >= top_n:
             break
 
-   
     if results:
         st.subheader("🎯 Similar Products")
         cols = st.columns(3)
